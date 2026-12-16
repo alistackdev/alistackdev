@@ -167,17 +167,17 @@ ${body}
 `;
 }
 
-// Generate 40x40 portrait mosaic from profile/photo.jpg
+// Generate 40x40 portrait mosaic from profile/photo.jpg using border-seeded flood-fill background removal
 async function buildFaceGrid(photoPath) {
   const fullPath = path.join(ROOT, photoPath);
   const meta = await sharp(fullPath).metadata();
   const w = meta.width || 1024;
   const h = meta.height || 1024;
 
-  // Crop centered on face + shoulders (upper 84% square)
-  const cropSize = Math.round(Math.min(w, h) * 0.84);
+  // Crop centered tightly on head & shoulders
+  const cropSize = Math.round(Math.min(w, h) * 0.80);
   const left = Math.max(0, Math.round((w - cropSize) / 2));
-  const top = Math.max(0, Math.round(h * 0.04));
+  const top = Math.max(0, Math.round(h * 0.05));
 
   const { data } = await sharp(fullPath)
     .extract({ left, top, width: cropSize, height: cropSize })
@@ -186,10 +186,10 @@ async function buildFaceGrid(photoPath) {
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  // Sample background color from top-left and top-right corners
+  // Sample studio backdrop color from top corners
   const corners = [
-    [0, 0], [1, 0], [0, 1],
-    [39, 0], [38, 0], [39, 1]
+    [0, 0], [1, 0], [2, 0], [0, 1], [1, 1],
+    [39, 0], [38, 0], [37, 0], [39, 1], [38, 1]
   ];
   let bgR = 0, bgG = 0, bgB = 0;
   for (const [cx, cy] of corners) {
@@ -202,28 +202,64 @@ async function buildFaceGrid(photoPath) {
   bgG /= corners.length;
   bgB /= corners.length;
 
+  const isBgCandidate = (x, y) => {
+    const idx = (y * 40 + x) * 3;
+    const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+    const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    // Studio wall is warm off-white (r >= b - 8), whereas shirt is cool light-blue (b > r + 10)
+    return dist < 54 && lum > 0.64 && sat < 42 && (b - r) < 8;
+  };
+
+  // 4-connected BFS flood-fill from top, left, and right borders
+  const isBg = Array.from({ length: 40 }, () => Array(40).fill(false));
+  const queue = [];
+  const enqueue = (x, y) => {
+    if (x < 0 || x >= 40 || y < 0 || y >= 40 || isBg[y][x]) return;
+    if (isBgCandidate(x, y)) {
+      isBg[y][x] = true;
+      queue.push([x, y]);
+    }
+  };
+  for (let x = 0; x < 40; x++) enqueue(x, 0);
+  for (let y = 0; y < 34; y++) {
+    enqueue(0, y);
+    enqueue(39, y);
+  }
+  while (queue.length) {
+    const [cx, cy] = queue.shift();
+    enqueue(cx + 1, cy);
+    enqueue(cx - 1, cy);
+    enqueue(cx, cy + 1);
+    enqueue(cx, cy - 1);
+  }
+
+  // Collect foreground luminances for 5th-95th percentile contrast stretching
+  const fgLums = [];
+  const lumGrid = Array.from({ length: 40 }, () => Array(40).fill(0));
+  for (let y = 0; y < 40; y++) {
+    for (let x = 0; x < 40; x++) {
+      const idx = (y * 40 + x) * 3;
+      const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+      lumGrid[y][x] = lum;
+      if (!isBg[y][x]) fgLums.push(lum);
+    }
+  }
+  fgLums.sort((a, b) => a - b);
+  const lo = fgLums[Math.floor(fgLums.length * 0.05)] ?? 0.05;
+  const hi = fgLums[Math.floor(fgLums.length * 0.95)] ?? 0.85;
+  const span = Math.max(0.15, hi - lo);
+
   const grid = [];
   for (let y = 0; y < 40; y++) {
     const row = [];
     for (let x = 0; x < 40; x++) {
-      const idx = (y * 40 + x) * 3;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-      // Studio backdrop outside central head/shoulders region -> empty square
-      const dx = (x - 19.5) / 14;
-      const dy = (y - 22) / 19;
-      const inCenter = dx * dx + dy * dy < 0.72;
-      const isBg = dist < 36 && (!inCenter || y < 5);
-
-      if (isBg) {
-        row.push(-1); // empty square
+      if (isBg[y][x]) {
+        row.push(-1);
       } else {
-        // Quantize luminance to 0..6 (0 = darkest hair/eyes, 6 = brightest skin/shirt)
-        const shade = Math.max(0, Math.min(6, Math.floor(lum * 7)));
+        const norm = Math.max(0, Math.min(1, (lumGrid[y][x] - lo) / span));
+        const shade = Math.max(0, Math.min(6, Math.floor(norm * 6.999)));
         row.push(shade);
       }
     }
@@ -328,9 +364,9 @@ async function renderHeader(config, faceGrid, mode) {
   const pal = config.colors[mode];
   const sq = pal.squares;
 
-  // 7 shades for face: in light mode 0=darkest hair/eyes -> 6=lightest skin; in dark mode flipped so dark features are dark against card and skin/highlights are bright crimson/cream
-  const faceShadesLight = ['#3A0508', '#6B070B', '#9A0B10', '#E1141A', '#EB5A58', '#F4A39B', '#FAD8D2'];
-  const faceShadesDark = ['#2A0B0D', '#5A0D12', '#8C1017', '#C9161D', '#E1141A', '#FF5A5E', '#FFB3B5'];
+  // 7 shades for face: in light mode 0=darkest hair/eyes -> 6=lightest skin; in dark mode flipped so dark features stay dark against card and skin/highlights glow cleanly
+  const faceShadesLight = ['#2B0406', '#61070B', '#9A0B10', '#D9141A', '#EB5C59', '#F4A69E', '#FADBD5'];
+  const faceShadesDark = ['#26090B', '#540C11', '#871017', '#C2141B', '#E1141A', '#FF5A5E', '#FFC7C8'];
   const faceShades = mode === 'light' ? faceShadesLight : faceShadesDark;
 
   const extraCss = `
@@ -341,19 +377,12 @@ async function renderHeader(config, faceGrid, mode) {
     }
     @keyframes nameLight {
       0%, 58% { fill: ${sq[3]}; opacity: 1; }
-      62%, 67% { fill: ${sq[0]}; opacity: 0.45; }
+      62%, 67% { fill: ${sq[0]}; opacity: 0.28; }
       71% { fill: ${sq[4]}; opacity: 1; }
       78%, 100% { fill: ${sq[3]}; opacity: 1; }
     }
-    @keyframes sweepGlow {
-      0%, 58% { opacity: 0.88; }
-      72% { opacity: 0.25; }
-      78% { opacity: 1; }
-      84%, 100% { opacity: 0.88; }
-    }
     .f-sq { transform-box: fill-box; transform-origin: center; animation: sqPop 12s ease-in-out infinite; }
     .n-sq { animation: nameLight 12s ease-in-out infinite; }
-    .n-sweep { animation: sweepGlow 12s ease-in-out infinite; }
   `;
 
   let body = '';
@@ -366,14 +395,14 @@ async function renderHeader(config, faceGrid, mode) {
       const py = (fy0 + y * fStep).toFixed(1);
       const delay = (((x + y) / 78) * 1.1).toFixed(2);
       if (shade === -1) {
-        body += `  <rect class="f-sq" x="${px}" y="${py}" width="${fSize}" height="${fSize}" rx="2" fill="none" stroke="${sq[0]}" stroke-width="0.9" opacity="0.55" style="animation-delay:${delay}s"/>\n`;
+        body += `  <rect x="${px}" y="${py}" width="${fSize}" height="${fSize}" rx="2" fill="none" stroke="${sq[0]}" stroke-width="0.7" opacity="0.22"/>\n`;
       } else {
         body += `  <rect class="f-sq" x="${px}" y="${py}" width="${fSize}" height="${fSize}" rx="2" fill="${faceShades[shade]}" style="animation-delay:${delay}s"/>\n`;
       }
     }
   }
 
-  // Right: 5x7 Pixel Font for headerName on a contribution graph grid
+  // Right: 5x7 Pixel Font for headerName on a clean, quiet square grid (no cluttered red noise dots)
   const nameStr = config.headerName.toUpperCase().slice(0, 8);
   const charCols = nameStr.split('').map((ch) => PIXEL_FONT_5X7[ch] || PIXEL_FONT_5X7[' ']);
   // Build matrix 7 rows tall, join with 1-col spacer
@@ -393,7 +422,6 @@ async function renderHeader(config, faceGrid, mode) {
   const nStep = Math.min(19.2, Math.floor(810 / gridCols));
   const nSize = nStep - 3;
   const offsetCol = Math.floor((gridCols - nameMatrix[0].length) / 2);
-  const rand = seededRand(9911);
 
   for (let r = 0; r < gridRows; r++) {
     for (let c = 0; c < gridCols; c++) {
@@ -406,26 +434,25 @@ async function renderHeader(config, faceGrid, mode) {
         const delay = ((c / gridCols) * 1.15).toFixed(2);
         body += `  <rect class="n-sq" x="${px}" y="${py}" width="${nSize}" height="${nSize}" rx="3.5" fill="${sq[3]}" style="animation-delay:${delay}s"/>\n`;
       } else {
-        const bgTone = rand() > 0.72 ? sq[1] : sq[0];
-        const op = rand() > 0.5 ? '0.55' : '0.30';
-        body += `  <rect class="n-sweep" x="${px}" y="${py}" width="${nSize}" height="${nSize}" rx="3.5" fill="${bgTone}" opacity="${op}" style="animation-delay:${(c * 0.025).toFixed(2)}s"/>\n`;
+        body += `  <rect x="${px}" y="${py}" width="${nSize}" height="${nSize}" rx="3.5" fill="${sq[0]}" opacity="0.22"/>\n`;
       }
     }
   }
 
-  // Role & Location underneath pixel name
-  const roleLines = wrapText(config.role, 54).slice(0, 2);
-  const roleY = ny0 + gridRows * nStep + 34;
-  body += `  <text class="t-sec" x="${nx0}" y="${roleY - 22}" font-size="13" font-weight="700" letter-spacing="1.5">@${esc(config.username.toUpperCase())} // BACKEND &amp; AI AUTOMATION</text>\n`;
+  // Role / Philosophy & Location underneath pixel name
+  const roleLines = wrapText(config.role, 58).slice(0, 2);
+  const roleY = ny0 + gridRows * nStep + 36;
+  const eyebrow = `@${config.username.toUpperCase()} // BACKEND & AUTOMATION ENGINEER`;
+  body += `  <text class="t-sec" x="${nx0}" y="${roleY - 24}" font-size="13" font-weight="700" letter-spacing="1.4">${esc(eyebrow)}</text>\n`;
   roleLines.forEach((line, idx) => {
-    body += `  <text class="t-main" x="${nx0}" y="${roleY + idx * 28}" font-size="19" font-weight="700">${esc(line)}</text>\n`;
+    body += `  <text class="t-main" x="${nx0}" y="${roleY + idx * 28}" font-size="18" font-weight="700">${esc(line)}</text>\n`;
   });
 
   const locY = roleY + roleLines.length * 28 + 20;
   body += renderIcon('pin', nx0, locY - 15, 18, sq[3]) + '\n';
   body += `  <text class="t-sec" x="${nx0 + 26}" y="${locY}" font-size="15" font-weight="400">${esc(config.location)}</text>\n`;
 
-  const textUsed = `@${config.username.toUpperCase()} // BACKEND & AI AUTOMATION ${roleLines.join(' ')} ${config.location}`;
+  const textUsed = `${eyebrow} ${roleLines.join(' ')} ${config.location}`;
   const fontCss = await buildFontFaceCss(textUsed);
   return wrapSvg({
     width: 1280,
@@ -985,38 +1012,47 @@ function buildPicture(cardName, alt, widthAttr) {
 }
 
 function generateReadme(config) {
-  const p = config.projects;
   const l = config.links;
 
-  return `<div align="center">
+  return `<p align="center">
+${buildPicture('header', `${config.headerName} — ${config.username} Backend & Automation Engineer`, '100%')}
+</p>
 
-${buildPicture('header', `${config.headerName} — ${config.username} Backend & AI Automation Engineer`, '100%')}
-
+<p align="center">
 ${buildPicture('about', 'About — git log commit history', '100%')}
+</p>
 
+<p align="center">
 ${buildPicture('stack', 'Core backend, cloud, and AI technology stack', '100%')}
+</p>
 
+<p align="center">
 ${buildPicture('stats', 'GitHub activity statistics', '49%')}
 ${buildPicture('languages', 'Top programming languages breakdown', '49%')}
+</p>
 
+<p align="center">
 ${buildPicture('streak', '52-week contribution heatmap and streak metrics', '100%')}
+</p>
 
-${buildPicture('projects-heading', 'Selected engineering systems and repositories', '100%')}
+<p align="center">
+<a href="${l[0].url}">
+${buildPicture('link-1', `${l[0].label}: ${l[0].handle}`, '23%')}
+</a>
+<a href="${l[1].url}">
+${buildPicture('link-2', `${l[1].label}: ${l[1].handle}`, '23%')}
+</a>
+<a href="${l[2].url}">
+${buildPicture('link-3', `${l[2].label}: ${l[2].handle}`, '23%')}
+</a>
+<a href="${l[3].url}">
+${buildPicture('link-4', `${l[3].label}: ${l[3].handle}`, '23%')}
+</a>
+</p>
 
-<a href="${p[0].url}">${buildPicture('project-1', `${p[0].name} — ${p[0].description}`, '49%')}</a>
-<a href="${p[1].url}">${buildPicture('project-2', `${p[1].name} — ${p[1].description}`, '49%')}</a>
-
-<a href="${p[2].url}">${buildPicture('project-3', `${p[2].name} — ${p[2].description}`, '49%')}</a>
-<a href="${p[3].url}">${buildPicture('project-4', `${p[3].name} — ${p[3].description}`, '49%')}</a>
-
-<a href="${l[0].url}">${buildPicture('link-1', `${l[0].label}: ${l[0].handle}`, '23%')}</a>
-<a href="${l[1].url}">${buildPicture('link-2', `${l[1].label}: ${l[1].handle}`, '23%')}</a>
-<a href="${l[2].url}">${buildPicture('link-3', `${l[2].label}: ${l[2].handle}`, '23%')}</a>
-<a href="${l[3].url}">${buildPicture('link-4', `${l[3].label}: ${l[3].handle}`, '23%')}</a>
-
+<p align="center">
 ${buildPicture('footer', 'git push origin main — Everything up-to-date', '100%')}
-
-</div>
+</p>
 `;
 }
 
@@ -1044,10 +1080,8 @@ async function main() {
     outputs.push([`stats-${mode}.svg`, await renderStats(config, data, mode)]);
     outputs.push([`languages-${mode}.svg`, await renderLanguages(config, data, mode)]);
     outputs.push([`streak-${mode}.svg`, await renderStreak(config, data, mode)]);
-    outputs.push([`projects-heading-${mode}.svg`, await renderProjectsHeading(config, mode)]);
 
     for (let i = 0; i < 4; i++) {
-      outputs.push([`project-${i + 1}-${mode}.svg`, await renderProjectCard(config, config.projects[i], i, mode)]);
       outputs.push([`link-${i + 1}-${mode}.svg`, await renderLinkCard(config, config.links[i], i, mode)]);
     }
 
