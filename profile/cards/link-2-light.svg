@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="92" viewBox="0 0 300 92" role="img" aria-label="Link: GitHub">
+  <title>Link: GitHub</title>
+  <style>
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  src: url('data:font/woff2;base64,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') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  src: url('data:font/woff2;base64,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') format('woff2');
+}
+    svg { font-family: 'JetBrains Mono', monospace; }
+    .card-bg { fill: #FBF3EC; stroke: #EAD3CC; stroke-width: 1.5; }
+    .t-main { fill: #1E0B0C; }
+    .t-sec { fill: #7A5E5A; }
+    .t-acc { fill: #E1141A; }
+
+    @keyframes lPulse {
+      0%, 58% { opacity: 1; }
+      62%, 67% { opacity: 0.3; }
+      72%, 100% { opacity: 1; }
+    }
+    .l-pulse { animation: lPulse 10.5s ease-in-out infinite; }
+  
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
+  </style>
+  <rect class="card-bg" x="1" y="1" width="298" height="90" rx="12" />
+  <rect x="18" y="21" width="50" height="50" rx="10" fill="#F1E2DD" stroke="#F08A80" stroke-width="1"/>
+  <g transform="translate(30, 33) scale(1.0833)"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="#E1141A"/></g>
+  <text class="t-main" x="82" y="42" font-size="16" font-weight="700">GitHub</text>
+  <text class="t-sec" x="82" y="64" font-size="12">@alistackdev</text>
+  <rect class="l-pulse" x="272" y="39" width="12" height="12" rx="3" fill="#E1141A" style="animation-delay:0.16s"/>
+
+</svg>

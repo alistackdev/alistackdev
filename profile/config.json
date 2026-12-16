@@ -1,0 +1,115 @@
+{
+  "username": "alistackdev",
+  "headerName": "ALI.DEV",
+  "role": "Backend & AI automation engineer building multi-tenant SaaS & sub-10ms RAG pipelines",
+  "location": "Faisalabad, Pakistan",
+  "photo": "profile/photo.jpg",
+  "about": [
+    {
+      "date": "today",
+      "message": "engineering multi-tenant AI SaaS & edge SRE pipelines"
+    },
+    {
+      "date": "this week",
+      "message": "deepening distributed caching, PHP-FPM & Cloudflare tuning"
+    },
+    {
+      "date": "last month",
+      "message": "shipped 5-stage AWS delta sync & custom Supabase CMS"
+    },
+    {
+      "date": "2024",
+      "message": "init: started shipping production backends & automations"
+    }
+  ],
+  "stack": [
+    { "name": "Node.js", "icon": "nodedotjs" },
+    { "name": "Express", "icon": "express" },
+    { "name": "Python", "icon": "python" },
+    { "name": "TypeScript", "icon": "typescript" },
+    { "name": "MySQL", "icon": "mysql" },
+    { "name": "PostgreSQL", "icon": "postgresql" },
+    { "name": "Supabase", "icon": "supabase" },
+    { "name": "Docker", "icon": "docker" },
+    { "name": "AWS", "icon": "aws" },
+    { "name": "Cloudflare", "icon": "cloudflare" },
+    { "name": "Linux", "icon": "linux" },
+    { "name": "Nginx", "icon": "nginx" },
+    { "name": "PHP", "icon": "php" },
+    { "name": "React", "icon": "react" },
+    { "name": "Next.js", "icon": "nextdotjs" },
+    { "name": "Git", "icon": "git" }
+  ],
+  "projects": [
+    {
+      "name": "multi-tenant-rag-engine",
+      "url": "https://alistackdev.github.io/case-study.html",
+      "description": "White-label AI lead pipeline with sub-10ms native MySQL RAG & 6+ LLM providers.",
+      "language": "JavaScript",
+      "tags": ["RAG", "Multi-Tenant", "Node.js"]
+    },
+    {
+      "name": "aws-delta-sync-sre",
+      "url": "https://github.com/alistackdev",
+      "description": "5-stage 1-way pull-sync engine, out-of-band recovery console & Cloudflare SRE.",
+      "language": "Shell",
+      "tags": ["AWS EC2", "Cloudflare", "SRE"]
+    },
+    {
+      "name": "optreach-custom-cms",
+      "url": "https://github.com/alistackdev",
+      "description": "Custom Supabase CMS with RBAC, 301 redirect engine, live SEO/GEO & -81% assets.",
+      "language": "TypeScript",
+      "tags": ["Supabase", "RLS", "SEO/GEO"]
+    },
+    {
+      "name": "alistackdev.github.io",
+      "url": "https://github.com/alistackdev/alistackdev.github.io",
+      "description": "Engineering portfolio with React, Three.js, CI/CD & Cloudflare Worker AI proxy.",
+      "language": "JavaScript",
+      "tags": ["React", "Cloudflare", "CI/CD"]
+    }
+  ],
+  "links": [
+    {
+      "label": "Portfolio",
+      "handle": "alistackdev.github.io",
+      "url": "https://alistackdev.github.io",
+      "icon": "globe"
+    },
+    {
+      "label": "GitHub",
+      "handle": "@alistackdev",
+      "url": "https://github.com/alistackdev",
+      "icon": "github"
+    },
+    {
+      "label": "LinkedIn",
+      "handle": "in/alistackdev1",
+      "url": "https://www.linkedin.com/in/alistackdev1",
+      "icon": "linkedin"
+    },
+    {
+      "label": "Email",
+      "handle": "hassanguaraya@gmail.com",
+      "url": "mailto:hassanguaraya@gmail.com",
+      "icon": "mail"
+    }
+  ],
+  "colors": {
+    "light": {
+      "card": "#FBF3EC",
+      "border": "#EAD3CC",
+      "text": "#1E0B0C",
+      "secondary": "#7A5E5A",
+      "squares": ["#F1E2DD", "#F7C6BF", "#F08A80", "#E1141A", "#9A0B10"]
+    },
+    "dark": {
+      "card": "#140A0B",
+      "border": "#2E1A1C",
+      "text": "#FBF3EC",
+      "secondary": "#A98F8B",
+      "squares": ["#24100F", "#5A0D12", "#9A1218", "#E1141A", "#FF5A5E"]
+    }
+  }
+}
